@@ -60,8 +60,8 @@ export default function App() {
           />
           <Routes>
             {/* Public */}
-            <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
-            <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
 
             {/* Protected */}
             <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>

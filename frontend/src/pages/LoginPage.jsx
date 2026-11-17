@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { user, login, logout } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ identifier: '', password: '' });
   const [loading, setLoading] = useState(false);
@@ -164,6 +164,46 @@ export default function LoginPage() {
           padding: '32px 28px',
           transition: 'all 0.3s ease'
         }}>
+          {user && (
+            <div style={{
+              background: 'rgba(99, 102, 241, 0.15)',
+              border: '1px solid rgba(99, 102, 241, 0.35)',
+              borderRadius: 12,
+              padding: '12px 16px',
+              marginBottom: 20,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: 13,
+              color: '#e2e8f0',
+              flexWrap: 'wrap',
+              gap: 8
+            }}>
+              <span>Signed in as <strong>{user.email || user.username}</strong></span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard')}
+                  className="btn btn-primary btn-sm"
+                  style={{ fontSize: 12, padding: '4px 10px' }}
+                >
+                  Go to Dashboard →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    toast.success('Logged out');
+                  }}
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: 12, padding: '4px 8px', color: '#f87171' }}
+                >
+                  Logout
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Quick 1-Click Demo Login Banner */}
           <div style={{
             background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%)',
