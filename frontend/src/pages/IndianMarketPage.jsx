@@ -501,11 +501,11 @@ export default function IndianMarketPage() {
                               color: 'var(--accent)',
                             }}
                           >
-                            {setup.timeframe}
+                            {setup.timeframe || 'Daily / Swing'}
                           </span>
                         </div>
                         <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                          NSE Equity · Top 10 Liquid
+                          {setup.name ? `${setup.name} · NSE` : 'NSE Equity · Liquid Top 20'}
                         </div>
                       </div>
 
@@ -525,7 +525,7 @@ export default function IndianMarketPage() {
                             marginTop: '2px',
                           }}
                         >
-                          {setup.signal}
+                          {setup.signal || setup.strategy || 'BULLISH'}
                         </span>
                       </div>
                     </div>
@@ -541,7 +541,7 @@ export default function IndianMarketPage() {
                       }}
                     >
                       <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {setup.setup_name}
+                        {setup.setup_name || setup.setup_type}
                       </div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.4 }}>
                         {setup.rationale}
@@ -1047,7 +1047,7 @@ export default function IndianMarketPage() {
                   }}
                 />
                 <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
-                  {['RELIANCE.NS', 'TCS.NS', 'INFY.NS', 'HDFCBANK.NS', 'SBIN.NS'].map((sym) => (
+                  {['RELIANCE.NS', 'TCS.NS', 'ETERNAL.NS', 'TMPV.NS', 'HAL.NS', 'BEL.NS', 'IRFC.NS', 'SUZLON.NS', 'HDFCBANK.NS', 'SBIN.NS'].map((sym) => (
                     <button
                       type="button"
                       key={sym}
@@ -1062,7 +1062,7 @@ export default function IndianMarketPage() {
                         cursor: 'pointer',
                       }}
                     >
-                      {sym.replace('.NS', '')}
+                      {sym === 'ETERNAL.NS' ? 'ZOMATO' : sym === 'TMPV.NS' ? 'TATAMOTORS' : sym.replace('.NS', '')}
                     </button>
                   ))}
                 </div>

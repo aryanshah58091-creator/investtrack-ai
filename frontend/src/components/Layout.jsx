@@ -138,25 +138,38 @@ export default function Layout() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Search stocks (e.g. RELIANCE, TCS)..."
+              placeholder="Search Indian & global stocks (e.g. RELIANCE, ZOMATO, HAL, TATA)..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setShowSearchResults(true);
               }}
-              onBlur={() => setTimeout(() => setShowSearchResults(false), 200)}
+              onFocus={() => {
+                if (searchQuery.length >= 2) setShowSearchResults(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && searchQuery.trim()) {
+                  const targetSym = searchResults?.[0]?.symbol || searchQuery.trim().toUpperCase();
+                  navigate(`/stocks/${targetSym}`);
+                  setSearchQuery('');
+                  setShowSearchResults(false);
+                }
+              }}
+              onBlur={() => setTimeout(() => setShowSearchResults(false), 250)}
               id="global-search"
             />
             {showSearchResults && searchResults?.length > 0 && (
               <div style={{
                 position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4,
                 background: 'var(--bg-card)', border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-sm)', zIndex: 200, overflow: 'hidden'
+                borderRadius: 'var(--radius-sm)', zIndex: 200, overflow: 'hidden',
+                boxShadow: 'var(--shadow-card)', maxHeight: '360px', overflowY: 'auto'
               }}>
-                {searchResults.slice(0, 6).map((stock) => (
+                {searchResults.slice(0, 8).map((stock) => (
                   <button
                     key={stock.symbol}
-                    onClick={() => {
+                    onMouseDown={(e) => {
+                      e.preventDefault(); // prevents input blur before click triggers
                       navigate(`/stocks/${stock.symbol}`);
                       setSearchQuery('');
                       setShowSearchResults(false);
@@ -170,8 +183,19 @@ export default function Layout() {
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover)'}
                     onMouseLeave={e => e.currentTarget.style.background = 'none'}
                   >
-                    <span style={{ fontWeight: 600, color: 'var(--accent)', minWidth: 70 }}>{stock.symbol}</span>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: 13, flex: 1 }}>{stock.name}</span>
+                    <span style={{ fontWeight: 700, color: 'var(--accent)', minWidth: 80 }}>{stock.symbol}</span>
+                    <span style={{ color: 'var(--text-secondary)', fontSize: 13, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {stock.name}
+                    </span>
+                    {stock.sector && (
+                      <span style={{
+                        fontSize: '10px', fontWeight: 600, padding: '2px 6px',
+                        borderRadius: '4px', background: 'var(--bg-secondary)',
+                        color: 'var(--text-muted)'
+                      }}>
+                        {stock.sector}
+                      </span>
+                    )}
                     <ChevronRight size={14} color="var(--text-muted)" />
                   </button>
                 ))}

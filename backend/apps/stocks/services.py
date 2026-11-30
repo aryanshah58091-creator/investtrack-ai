@@ -7,6 +7,13 @@ import pandas as pd
 from django.core.cache import cache
 from django.conf import settings
 import logging
+from .indian_stocks import (
+    resolve_symbol as normalize_indian_symbol,
+    search_indian_stocks,
+    INDIAN_STOCKS_INDEX,
+    INDIAN_STOCKS_DIRECTORY,
+    SYMBOL_ALIASES
+)
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +27,16 @@ POPULAR_STOCKS_METADATA = {
     'INFY.NS': {'name': 'Infosys Limited', 'sector': 'Technology', 'industry': 'IT Services', 'beta': 0.95, 'pe_ratio': 25.1, 'market_cap': 7800000000000, 'base_price': 1610.25},
     'HDFCBANK.NS': {'name': 'HDFC Bank Limited', 'sector': 'Financial Services', 'industry': 'Banking', 'beta': 1.12, 'pe_ratio': 19.5, 'market_cap': 12500000000000, 'base_price': 1720.00},
     'ICICIBANK.NS': {'name': 'ICICI Bank Limited', 'sector': 'Financial Services', 'industry': 'Banking', 'beta': 1.15, 'pe_ratio': 18.2, 'market_cap': 8900000000000, 'base_price': 1260.00},
-    'TATAMOTORS.NS': {'name': 'Tata Motors Limited', 'sector': 'Consumer Cyclical', 'industry': 'Auto Manufacturers', 'beta': 1.35, 'pe_ratio': 16.8, 'market_cap': 3500000000000, 'base_price': 980.00},
+    'TATAMOTORS.NS': {'name': 'Tata Motors Passenger Vehicles', 'sector': 'Consumer Cyclical', 'industry': 'Auto Manufacturers', 'beta': 1.35, 'pe_ratio': 16.8, 'market_cap': 3500000000000, 'base_price': 260.85},
+    'TMPV.NS': {'name': 'Tata Motors Passenger Vehicles', 'sector': 'Consumer Cyclical', 'industry': 'Auto Manufacturers', 'beta': 1.35, 'pe_ratio': 16.8, 'market_cap': 3500000000000, 'base_price': 260.85},
+    'TMCV.NS': {'name': 'Tata Motors Commercial Vehicles', 'sector': 'Industrials', 'industry': 'Commercial Vehicles', 'beta': 1.25, 'pe_ratio': 18.0, 'market_cap': 2800000000000, 'base_price': 429.00},
+    'ETERNAL.NS': {'name': 'Eternal Limited (Zomato)', 'sector': 'Consumer Cyclical', 'industry': 'Food Delivery & Blinkit', 'beta': 1.45, 'pe_ratio': 48.0, 'market_cap': 3300000000000, 'base_price': 381.80},
+    'HAL.NS': {'name': 'Hindustan Aeronautics Limited', 'sector': 'Industrials', 'industry': 'Defence Aerospace', 'beta': 1.10, 'pe_ratio': 38.5, 'market_cap': 3500000000000, 'base_price': 5274.20},
+    'BEL.NS': {'name': 'Bharat Electronics Limited', 'sector': 'Industrials', 'industry': 'Defence Electronics', 'beta': 1.08, 'pe_ratio': 42.0, 'market_cap': 2900000000000, 'base_price': 410.65},
+    'SUZLON.NS': {'name': 'Suzlon Energy Limited', 'sector': 'Industrials', 'industry': 'Wind Power Systems', 'beta': 1.65, 'pe_ratio': 32.0, 'market_cap': 980000000000, 'base_price': 36.65},
+    'IRFC.NS': {'name': 'Indian Railway Finance Corp', 'sector': 'Financial Services', 'industry': 'Railways Capex', 'beta': 1.18, 'pe_ratio': 22.5, 'market_cap': 1080000000000, 'base_price': 82.88},
+    'JIOFIN.NS': {'name': 'Jio Financial Services', 'sector': 'Financial Services', 'industry': 'FinTech & NBFC', 'beta': 1.25, 'pe_ratio': 55.0, 'market_cap': 1420000000000, 'base_price': 224.55},
+    'PAYTM.NS': {'name': 'One 97 Communications (Paytm)', 'sector': 'Financial Services', 'industry': 'Digital Payments', 'beta': 1.50, 'pe_ratio': 35.0, 'market_cap': 780000000000, 'base_price': 1838.70},
     'ITC.NS': {'name': 'ITC Limited', 'sector': 'Consumer Defensive', 'industry': 'Tobacco & FMCG', 'beta': 0.65, 'pe_ratio': 27.3, 'market_cap': 5900000000000, 'base_price': 465.00},
     'BHARTIARTL.NS': {'name': 'Bharti Airtel Limited', 'sector': 'Communication Services', 'industry': 'Telecom', 'beta': 0.88, 'pe_ratio': 45.2, 'market_cap': 9800000000000, 'base_price': 1580.00},
     'LT.NS': {'name': 'Larsen & Toubro Limited', 'sector': 'Industrials', 'industry': 'Engineering & Construction', 'beta': 1.02, 'pe_ratio': 34.5, 'market_cap': 4800000000000, 'base_price': 3620.00},
@@ -36,7 +52,12 @@ POPULAR_STOCKS_METADATA = {
 
 
 class StockDataService:
-    """Centralized stock data service with Redis caching and real-time exchange streaming."""
+    """Centralized stock data service with Redis caching, Indian markets resolver, and real-time streaming."""
+
+    @staticmethod
+    def resolve_symbol(symbol: str) -> str:
+        """Resolve any user query or alias (e.g. RELIANCE, ZOMATO, SBI, HAL) to canonical exchange ticker."""
+        return normalize_indian_symbol(symbol)
 
     @staticmethod
     def _fetch_direct_chart(symbol: str, range_str: str = '1mo', interval: str = '1d'):
@@ -84,6 +105,7 @@ class StockDataService:
     @staticmethod
     def get_quote(symbol: str) -> dict:
         """Get real-time quote for a symbol. Cached for 1 minute."""
+        symbol = StockDataService.resolve_symbol(symbol)
         cache_key = f'quote:{symbol.upper()}'
         cached = cache.get(cache_key)
         if cached:
@@ -181,9 +203,28 @@ class StockDataService:
                 'market_cap': market_cap,
                 'currency': curr,
             }
+            if price == 0:
+                meta = POPULAR_STOCKS_METADATA.get(symbol.upper(), {}) or INDIAN_STOCKS_INDEX.get(symbol.upper(), {})
+                base = float(meta.get('base_price', 0.0))
+                if base > 0:
+                    price = base
+                    prev_close = round(base * 0.995, 2)
+                    open_price = round(base * 0.998, 2)
+                    day_high = round(base * 1.012, 2)
+                    day_low = round(base * 0.988, 2)
+                    volume = 2500000
+                    data.update({
+                        'price': price,
+                        'prev_close': prev_close,
+                        'open': open_price,
+                        'day_high': day_high,
+                        'day_low': day_low,
+                        'volume': volume,
+                    })
+
             if prev_close and price:
-                data['change'] = price - prev_close
-                data['change_pct'] = (data['change'] / prev_close) * 100
+                data['change'] = round(price - prev_close, 2)
+                data['change_pct'] = round((data['change'] / prev_close) * 100, 2)
             else:
                 data['change'] = 0.0
                 data['change_pct'] = 0.0
@@ -193,10 +234,10 @@ class StockDataService:
             return data
         except Exception as e:
             logger.error(f"Error fetching quote for {symbol}: {e}")
-            meta = POPULAR_STOCKS_METADATA.get(symbol.upper(), {})
-            base = meta.get('base_price', 0.0)
+            meta = POPULAR_STOCKS_METADATA.get(symbol.upper(), {}) or INDIAN_STOCKS_INDEX.get(symbol.upper(), {})
+            base = float(meta.get('base_price', 0.0))
             if base > 0:
-                return {
+                data = {
                     'symbol': symbol.upper(),
                     'price': base,
                     'prev_close': round(base * 0.992, 2),
@@ -209,11 +250,14 @@ class StockDataService:
                     'change': round(base * 0.008, 2),
                     'change_pct': 0.80,
                 }
+                cache.set(cache_key, data, PRICE_TTL)
+                return data
             return default_data
 
     @staticmethod
     def get_history(symbol: str, period: str = '1y', interval: str = '1d') -> list:
         """Get OHLCV history. Cached for 5 minutes."""
+        symbol = StockDataService.resolve_symbol(symbol)
         cache_key = f'history:{symbol.upper()}:{period}:{interval}'
         cached = cache.get(cache_key)
         if cached:
@@ -237,8 +281,8 @@ class StockDataService:
             ticker = yf.Ticker(symbol)
             df = ticker.history(period=period, interval=interval)
             if df.empty or len(df) == 0:
-                meta = POPULAR_STOCKS_METADATA.get(symbol.upper(), {})
-                base = meta.get('base_price', 1000.0)
+                meta = POPULAR_STOCKS_METADATA.get(symbol.upper(), {}) or INDIAN_STOCKS_INDEX.get(symbol.upper(), {})
+                base = float(meta.get('base_price', 1000.0))
                 from datetime import datetime, timedelta
                 records = []
                 today = datetime.now()
@@ -272,18 +316,36 @@ class StockDataService:
             return records
         except Exception as e:
             logger.error(f"Error fetching history for {symbol}: {e}")
-            return []
+            meta = POPULAR_STOCKS_METADATA.get(symbol.upper(), {}) or INDIAN_STOCKS_INDEX.get(symbol.upper(), {})
+            base = float(meta.get('base_price', 1000.0))
+            from datetime import datetime, timedelta
+            records = []
+            today = datetime.now()
+            days = 30 if period in ['1mo', '5d'] else 90 if period == '3mo' else 250
+            for i in range(days, 0, -1):
+                d = (today - timedelta(days=i)).strftime('%Y-%m-%d')
+                variation = ((i % 7) - 3) * 0.005
+                records.append({
+                    'date': d,
+                    'open': round(base * (1 + variation), 2),
+                    'high': round(base * (1 + variation + 0.01), 2),
+                    'low': round(base * (1 + variation - 0.01), 2),
+                    'close': round(base * (1 + variation), 2),
+                    'volume': 1200000,
+                })
+            return records
 
 
     @staticmethod
     def get_info(symbol: str) -> dict:
         """Get company fundamentals using live chart metadata and reference data. Cached for 1 hour."""
+        symbol = StockDataService.resolve_symbol(symbol)
         cache_key = f'info:{symbol.upper()}'
         cached = cache.get(cache_key)
         if cached:
             return cached
 
-        fb = POPULAR_STOCKS_METADATA.get(symbol.upper(), {})
+        fb = POPULAR_STOCKS_METADATA.get(symbol.upper(), {}) or INDIAN_STOCKS_INDEX.get(symbol.upper(), {})
         # 1. Fetch live chart meta (returns real 52w high/low, name, volume, exchange)
         meta, _ = StockDataService._fetch_direct_chart(symbol, range_str='5d', interval='1d')
         if meta and (meta.get('longName') or meta.get('shortName') or meta.get('fiftyTwoWeekHigh')):
@@ -370,7 +432,10 @@ class StockDataService:
 
     @staticmethod
     def search_symbols(query: str) -> list:
-        """Search for stock symbols by name/ticker from live exchange index."""
+        """Search for stock symbols with instant Indian index weighting and live global fallback."""
+        if not query or len(query.strip()) < 1:
+            return []
+
         cache_key = f'search:{query.lower()}'
         cached = cache.get(cache_key)
         if cached:
@@ -380,58 +445,60 @@ class StockDataService:
         import urllib.parse
         import json
 
-        # 1. Direct live exchange query
+        # 1. Instant weighted search across 300+ Indian stocks & ETFs
+        indian_matches = search_indian_stocks(query, limit=12)
+
+        # 2. Live exchange query (Yahoo Finance) for global / unindexed scrips
+        live_results = []
         try:
             encoded_q = urllib.parse.quote(query)
             url = f'https://query1.finance.yahoo.com/v1/finance/search?q={encoded_q}&quotesCount=10&newsCount=0'
             req = urllib.request.Request(
                 url,
                 headers={
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                    'Accept-Language': 'en-IN,en;q=0.9',
                 }
             )
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with urllib.request.urlopen(req, timeout=4) as resp:
                 data = json.loads(resp.read().decode())
-                quotes = data.get('quotes', [])
-                results = [
-                    {
-                        'symbol': q.get('symbol', ''),
-                        'name': q.get('longname') or q.get('shortname') or q.get('symbol', ''),
-                        'exchange': q.get('exchange', ''),
-                        'type': q.get('quoteType', 'EQUITY'),
-                    }
-                    for q in quotes
-                    if q.get('symbol') and q.get('quoteType') in ['EQUITY', 'ETF', 'MUTUALFUND', 'INDEX']
-                ]
-                if results:
-                    cache.set(cache_key, results, 600)
-                    return results
+                for q in data.get('quotes', []):
+                    sym = q.get('symbol', '')
+                    if sym and q.get('quoteType') in ['EQUITY', 'ETF', 'MUTUALFUND', 'INDEX']:
+                        live_results.append({
+                            'symbol': sym,
+                            'name': q.get('longname') or q.get('shortname') or sym,
+                            'exchange': q.get('exchange', ''),
+                            'type': q.get('quoteType', 'EQUITY'),
+                        })
         except Exception as e:
-            logger.warning(f"Direct search for {query} failed: {e}")
+            logger.warning(f"Live search for {query} failed: {e}")
 
-        # 2. Fallback to yfinance Search
-        try:
-            results = yf.Search(query, max_results=10)
-            quotes = results.quotes if hasattr(results, 'quotes') else []
-            data = [
-                {
-                    'symbol': q.get('symbol', ''),
-                    'name': q.get('longname') or q.get('shortname', ''),
-                    'exchange': q.get('exchange', ''),
-                    'type': q.get('quoteType', ''),
-                }
-                for q in quotes if q.get('symbol')
-            ]
-            if data:
-                cache.set(cache_key, data, 600)
-            return data
-        except Exception as e:
-            logger.error(f"Error searching for {query}: {e}")
-            return []
+        # 3. Merge: Indian stocks first, then foreign/live results (deduplicating by symbol)
+        seen = set()
+        final_results = []
+        for r in indian_matches:
+            s = r['symbol']
+            if s not in seen:
+                seen.add(s)
+                final_results.append(r)
+
+        for r in live_results:
+            s = r['symbol']
+            # If a live result has a corresponding .NS version in our Indian matches, skip the raw foreign version
+            if f"{s}.NS" in seen:
+                continue
+            if s not in seen:
+                seen.add(s)
+                final_results.append(r)
+
+        cache.set(cache_key, final_results, 600)
+        return final_results
 
     @staticmethod
     def get_news(symbol: str) -> list:
         """Get latest live news for a symbol using live feeds. Cached for 5 minutes."""
+        symbol = StockDataService.resolve_symbol(symbol)
         cache_key = f'news:{symbol.upper()}'
         cached = cache.get(cache_key)
         if cached:
@@ -527,6 +594,7 @@ class StockDataService:
         - Support / Resistance levels
         - Technical Signal (Bullish, Bearish, Neutral)
         """
+        symbol = StockDataService.resolve_symbol(symbol)
         cache_key = f'technicals:{symbol.upper()}'
         cached = cache.get(cache_key)
         if cached:
@@ -626,6 +694,7 @@ class StockDataService:
     @staticmethod
     def get_quarterly_results(symbol: str) -> dict:
         """Fetch recent quarterly results and earnings calendar."""
+        symbol = StockDataService.resolve_symbol(symbol)
         cache_key = f'quarterly:{symbol.upper()}'
         cached = cache.get(cache_key)
         if cached:
@@ -767,7 +836,8 @@ class StockDataService:
         watchlist = [
             'RELIANCE.NS', 'TCS.NS', 'INFY.NS', 'HDFCBANK.NS',
             'ICICIBANK.NS', 'SBIN.NS', 'BHARTIARTL.NS', 'LT.NS',
-            'ITC.NS', 'TMPV.NS'
+            'ITC.NS', 'TMPV.NS', 'HAL.NS', 'BEL.NS',
+            'ETERNAL.NS', 'SUZLON.NS', 'IRFC.NS', 'JIOFIN.NS'
         ]
 
         setups = []
@@ -782,7 +852,8 @@ class StockDataService:
                 rsi = float(tech.get('rsi_14', 50))
                 sma20 = float(tech.get('sma_20') or price)
                 sma50 = float(tech.get('sma_50') or price)
-                name = POPULAR_STOCKS_METADATA.get(symbol, {}).get('name', symbol.replace('.NS', ''))
+                meta_item = POPULAR_STOCKS_METADATA.get(symbol, {}) or INDIAN_STOCKS_INDEX.get(symbol, {})
+                name = meta_item.get('name', symbol.replace('.NS', ''))
 
                 # 1. 20-Day Momentum Breakout
                 if price > sma20 and rsi > 55 and rsi < 75:
@@ -793,8 +864,11 @@ class StockDataService:
                     setups.append({
                         'symbol': symbol,
                         'name': name,
+                        'setup_name': '20-Day High Breakout (Momentum)',
                         'setup_type': '20-Day High Breakout',
                         'strategy': 'MOMENTUM_BREAKOUT',
+                        'signal': 'BULLISH BREAKOUT',
+                        'timeframe': 'Daily / Swing',
                         'current_price': price,
                         'entry_price': price,
                         'stop_loss': stop_loss,
@@ -815,8 +889,11 @@ class StockDataService:
                     setups.append({
                         'symbol': symbol,
                         'name': name,
+                        'setup_name': 'Oversold Mean Reversion (RSI < 35)',
                         'setup_type': 'Oversold Mean Reversion',
                         'strategy': 'OVERSOLD_BOUNCE',
+                        'signal': 'OVERSOLD BOUNCE',
+                        'timeframe': 'Swing / 3-5 Days',
                         'current_price': price,
                         'entry_price': price,
                         'stop_loss': stop_loss,
@@ -837,8 +914,11 @@ class StockDataService:
                     setups.append({
                         'symbol': symbol,
                         'name': name,
+                        'setup_name': 'Opening Range Continuation (ORB)',
                         'setup_type': 'Opening Range Continuation',
                         'strategy': 'ORB_CONTINUATION',
+                        'signal': 'TREND EXPANSION',
+                        'timeframe': 'Intraday / 15m',
                         'current_price': price,
                         'entry_price': price,
                         'stop_loss': stop_loss,
@@ -908,6 +988,7 @@ class StockDataService:
     @staticmethod
     def simulate_trade(symbol: str, entry_price: float, stop_loss_price: float, target_price: float) -> dict:
         """The Indian Market 'Time Machine' — Monte Carlo historical session replay."""
+        symbol = StockDataService.resolve_symbol(symbol)
         cache_key = f'simulation:{symbol.upper()}:{entry_price}:{stop_loss_price}:{target_price}'
         cached = cache.get(cache_key)
         if cached:

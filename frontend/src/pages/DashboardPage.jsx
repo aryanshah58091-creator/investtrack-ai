@@ -54,7 +54,7 @@ export default function DashboardPage() {
   });
 
   const { data: holdings, isLoading: holdingsLoading } = useQuery({
-    queryKey: ['holdings'],
+    queryKey: ['portfolio-holdings'],
     queryFn: () => portfolioAPI.getHoldings().then(r => r.data?.results || r.data),
   });
 

@@ -206,16 +206,22 @@ export default function PortfolioPage() {
 
   // Handle symbol blur / auto-fill price
   const handleSymbolBlur = async () => {
-    const sym = form.symbol.trim().toUpperCase();
+    let sym = form.symbol.trim().toUpperCase();
     if (!sym) return;
     setIsSearchingStock(true);
     try {
+      const US_STOCKS = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'TSLA', 'META', 'NFLX', 'AMD', 'SPY', 'QQQ'];
+      if (!sym.includes('.') && !US_STOCKS.includes(sym)) {
+        sym = `${sym}.NS`;
+        setForm((prev) => ({ ...prev, symbol: sym }));
+      }
       const res = await stocksAPI.getQuote(sym);
       if (res.data && res.data.price) {
         setForm((prev) => ({
           ...prev,
-          price: res.data.price.toFixed(2),
-          company_name: prev.company_name || sym,
+          symbol: res.data.symbol || sym,
+          price: String(res.data.price.toFixed(2)),
+          company_name: prev.company_name || res.data.name || sym,
         }));
       }
     } catch {

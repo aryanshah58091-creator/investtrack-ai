@@ -145,7 +145,11 @@ export default function StockPage() {
   });
 
   const isPositive = (quote?.change || 0) >= 0;
-  const currencySymbol = quote?.currency === 'INR' ? '₹' : quote?.currency === 'USD' ? '$' : '₹';
+  const isIndianStock = quote?.currency === 'INR' ||
+    symbol?.toUpperCase().endsWith('.NS') ||
+    symbol?.toUpperCase().endsWith('.BO') ||
+    !['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'TSLA', 'META', 'NFLX', 'AMD', 'SPY', 'QQQ'].includes(symbol?.toUpperCase());
+  const currencySymbol = isIndianStock ? '₹' : '$';
 
   // Format chart data
   const chartData = history.map((item) => ({
