@@ -132,14 +132,16 @@ class TaxLossHarvestingService:
             avg_buy = Decimal(str(h.avg_buy_price))
             curr_price = Decimal(str(h.current_price))
 
-            # Fetch live quote if current_price is 0 or outdated
-            if curr_price <= 0:
-                quote = StockDataService.get_quote(sym)
-                live_p = quote.get('price', 0)
-                if live_p > 0:
-                    curr_price = Decimal(str(live_p))
-                    h.current_price = curr_price
+            # Always fetch real-time market quote to evaluate true mark-to-market tax P&L
+            quote = StockDataService.get_quote(sym)
+            live_p = float(quote.get('price') or 0)
+            if live_p > 0:
+                curr_price = Decimal(str(live_p))
+                h.current_price = curr_price
+                try:
                     h.save(update_fields=['current_price'])
+                except Exception:
+                    pass
 
             invested = qty * avg_buy
             curr_val = qty * curr_price
