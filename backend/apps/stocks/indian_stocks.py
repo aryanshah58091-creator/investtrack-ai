@@ -5,6 +5,20 @@ and metadata fallback for over 300 of India's most liquid stocks and ETFs.
 """
 
 SYMBOL_ALIASES = {
+    # Major Market Indices (Yahoo Finance tickers)
+    'NIFTY': '^NSEI',
+    'NIFTY50': '^NSEI',
+    'NIFTY 50': '^NSEI',
+    '^NSEI': '^NSEI',
+    'SENSEX': '^BSESN',
+    'BSESENSEX': '^BSESN',
+    'BSE SENSEX': '^BSESN',
+    '^BSESN': '^BSESN',
+    'BANKNIFTY': '^NSEBANK',
+    'BANK NIFTY': '^NSEBANK',
+    'NIFTYBANK': '^NSEBANK',
+    '^NSEBANK': '^NSEBANK',
+
     # Rebranded & Demerged Scrips
     'ZOMATO': 'ETERNAL.NS',
     'ZOMATO.NS': 'ETERNAL.NS',
@@ -714,6 +728,10 @@ def resolve_symbol(symbol: str) -> str:
     if not symbol:
         return 'RELIANCE.NS'
     sym = str(symbol).strip().upper()
+
+    # 0. Preserved Index Tickers (e.g. ^NSEI, ^BSESN, ^NSEBANK, ^GSPC, ^DJI)
+    if sym.startswith('^'):
+        return sym
 
     # 1. Direct Alias Match (e.g. ZOMATO -> ETERNAL.NS, TATAMOTORS -> TMPV.NS)
     if sym in SYMBOL_ALIASES:
