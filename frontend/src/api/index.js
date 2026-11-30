@@ -145,9 +145,10 @@ export const alertsAPI = {
   markNotificationRead: (id) => api.patch(`/alerts/notifications/${id}/`, { is_read: true }),
 };
 
-// --- AI Engines (All 7 Specialized Agents) ---
+// --- AI Engines (All Specialized Agents) ---
 export const aiAPI = {
   ask: (data) => api.post('/ai/ask/', data),
+  analyzeStock: (symbol) => api.get(`/ai/stock-analysis/${symbol}/`),
   getPortfolioAnalyst: () => api.get('/ai/portfolio-analyst/'),
   getQuarterlyAnalyst: (symbol) => api.get(`/ai/quarterly/${symbol}/`),
   getNewsSentiment: (params) => api.get('/ai/news-sentiment/', { params }),

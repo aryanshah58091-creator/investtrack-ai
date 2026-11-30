@@ -9,11 +9,13 @@ from .views import (
     AITradeIdeasView,
     AIWhyMovedView,
     AIStockComparisonView,
+    AIStockAnalysisView,
 )
 
 urlpatterns = [
     path('ask/', AIQueryView.as_view(), name='ai-ask'),
     path('insights/', AIInsightView.as_view(), name='ai-insights'),
+    path('stock-analysis/<str:symbol>/', AIStockAnalysisView.as_view(), name='ai-stock-analysis'),
     path('portfolio-analyst/', AIPortfolioAnalystView.as_view(), name='ai-portfolio-analyst'),
     path('quarterly/<str:symbol>/', AIQuarterlyView.as_view(), name='ai-quarterly'),
     path('news-sentiment/', AINewsSentimentView.as_view(), name='ai-news-sentiment'),

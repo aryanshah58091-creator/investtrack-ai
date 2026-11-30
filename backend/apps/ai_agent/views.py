@@ -97,3 +97,13 @@ class AIStockComparisonView(APIView):
         sym_b = request.query_params.get('symbol_b', 'INFY.NS')
         agent = InvestTrackAIAgent(user=request.user)
         return Response(agent.compare_stocks(sym_a, sym_b))
+
+
+class AIStockAnalysisView(APIView):
+    """GET /api/v1/ai/stock-analysis/<str:symbol>/ — Deep AI equity research for an individual stock."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, symbol):
+        agent = InvestTrackAIAgent(user=request.user)
+        return Response(agent.analyze_stock(symbol))
+
