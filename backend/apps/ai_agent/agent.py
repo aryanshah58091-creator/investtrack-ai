@@ -368,6 +368,7 @@ Provide a structured analyst review:
 
         if not holdings:
             return {
+                'explanation': 'No active holdings in your portfolio yet. Add stocks to your portfolio to view real-time attribution and daily price drivers.',
                 'summary': 'No active holdings to analyze.',
                 'top_gainer': None,
                 'top_loser': None,
@@ -602,20 +603,20 @@ Generate a concise, institutional research report:
         # 3. Check for attribution / why moved
         if 'why' in q_lower and ('move' in q_lower or 'drop' in q_lower or 'gain' in q_lower or 'today' in q_lower):
             move_data = self.explain_portfolio_move()
-            return {'answer': move_data['explanation'], 'data_used': {'attribution': True}}
+            answer_text = move_data.get('explanation') or move_data.get('summary') or 'Portfolio attribution analysis updated.'
+            return {'answer': answer_text, 'data_used': {'attribution': True}}
 
         # 4. Check for health score
         if 'health' in q_lower or 'score' in q_lower or 'audit' in q_lower:
             h = self.calculate_health_score()
+            pillar_lines = "\n".join([f"- **{p['name']}**: {p['score']}/{p.get('max', 25)} ({p.get('desc', '')})" for p in h.get('pillars', [])])
+            recs = "\n".join([f"- {r}" for r in h.get('recommendations', [])])
             return {
                 'answer': (
                     f"### 🛡️ Portfolio Health Audit\n\n"
                     f"Your Portfolio Health Score is **{h['health_score']}/100** (`{h['grade']}` - **{h['status']}**).\n\n"
-                    f"- **Diversification Score**: {h['pillars']['diversification']['score']}/25 ({h['pillars']['diversification']['assessment']})\n"
-                    f"- **Valuation & Quality**: {h['pillars']['valuation']['score']}/25 ({h['pillars']['valuation']['assessment']})\n"
-                    f"- **Risk & Position Sizing**: {h['pillars']['risk_balance']['score']}/25 ({h['pillars']['risk_balance']['assessment']})\n"
-                    f"- **Momentum & P&L Health**: {h['pillars']['momentum']['score']}/25 ({h['pillars']['momentum']['assessment']})\n\n"
-                    f"💡 **Recommendation**: {h['recommendation']}"
+                    f"{pillar_lines}\n\n"
+                    f"💡 **Key Recommendations**:\n{recs}"
                 ),
                 'data_used': {'health': True}
             }
