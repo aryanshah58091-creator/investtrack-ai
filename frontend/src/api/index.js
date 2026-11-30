@@ -165,6 +165,7 @@ export const analyticsAPI = {
   getDiversification: () => api.get('/analytics/diversification/'),
   getBenchmark: () => api.get('/analytics/benchmark/'),
   getPerformance: (params) => api.get('/analytics/performance/', { params }),
+  getTaxHarvesting: () => api.get('/analytics/tax-loss-harvesting/'),
 };
 
 // --- Reports & Earnings Automation ---

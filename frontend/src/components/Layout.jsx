@@ -3,7 +3,7 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Briefcase, TrendingUp, Star,
   Brain, Bell, Settings, LogOut, Search, ChevronRight,
-  PieChart, FileText, Sparkles
+  PieChart, FileText, Sparkles, Receipt
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { stocksAPI } from '../api';
@@ -24,6 +24,7 @@ const NAV_GROUPS = [
     items: [
       { label: 'Indian Markets', icon: TrendingUp, to: '/indian-markets', badge: 'NSE' },
       { label: 'Portfolio Analytics', icon: PieChart, to: '/analytics' },
+      { label: 'Tax-Loss Harvesting', icon: Receipt, to: '/tax-optimizer', badge: 'Save Tax' },
     ]
   },
   {

@@ -258,3 +258,13 @@ class PerformanceView(APIView):
             'holdings_count': portfolio.holdings.filter(quantity__gt=0).count(),
             'transactions_count': portfolio.transactions.count(),
         })
+
+
+class TaxLossHarvestingView(APIView):
+    """GET /api/v1/analytics/tax-loss-harvesting/ — Indian Tax-Loss Harvesting & Capital Gains Optimizer."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .tax_service import TaxLossHarvestingService
+        service = TaxLossHarvestingService(user=request.user)
+        return Response(service.calculate_harvesting_opportunities())

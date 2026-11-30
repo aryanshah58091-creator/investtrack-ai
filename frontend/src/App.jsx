@@ -17,6 +17,7 @@ import ReportsPage from './pages/ReportsPage';
 import AlertsPage from './pages/AlertsPage';
 import SettingsPage from './pages/SettingsPage';
 import IndianMarketPage from './pages/IndianMarketPage';
+import TaxOptimizerPage from './pages/TaxOptimizerPage';
 import Layout from './components/Layout';
 
 const queryClient = new QueryClient({
@@ -70,6 +71,7 @@ export default function App() {
               <Route path="stock/:symbol" element={<StockPage />} />
               <Route path="watchlist" element={<WatchlistPage />} />
               <Route path="analytics" element={<AnalyticsPage />} />
+              <Route path="tax-optimizer" element={<TaxOptimizerPage />} />
               <Route path="indian-markets" element={<IndianMarketPage />} />
               <Route path="ai-insights" element={<AIInsightsPage />} />
               <Route path="alerts" element={<AlertsPage />} />

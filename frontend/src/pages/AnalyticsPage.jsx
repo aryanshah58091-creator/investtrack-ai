@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { analyticsAPI } from '../api';
 import {
@@ -14,6 +15,8 @@ import {
   Loader2,
   ArrowUpRight,
   ArrowDownRight,
+  Receipt,
+  Sparkles,
 } from 'lucide-react';
 
 export default function AnalyticsPage() {
@@ -66,13 +69,30 @@ export default function AnalyticsPage() {
   return (
     <div className="animate-in">
       {/* Header */}
-      <div className="page-header">
+      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <h1 className="page-title">Portfolio Analytics & Risk Engine</h1>
           <p className="page-subtitle">
             Sector allocation, volatility sensitivity, diversification index, and benchmark comparison
           </p>
         </div>
+        <Link
+          to="/tax-optimizer"
+          className="btn btn-primary"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '0.85rem',
+            padding: '8px 16px',
+            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+            border: 'none',
+            color: '#fff',
+            fontWeight: 700,
+          }}
+        >
+          <Receipt size={16} /> Tax-Loss Harvesting Optimizer
+        </Link>
       </div>
 
       {/* Top 4 KPI Cards */}
