@@ -446,7 +446,7 @@ export default function StockPage() {
               <AITextStreamer isLoading={true} />
             ) : aiAnalysis ? (
               <AITextStreamer
-                text={aiAnalysis.answer}
+                text={aiAnalysis.answer || aiAnalysis.analysis || ''}
                 title={`AI Intelligence • ${symbol}`}
                 badge="Real-Time Analysis"
               />
