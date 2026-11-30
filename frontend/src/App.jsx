@@ -30,17 +30,14 @@ const queryClient = new QueryClient({
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
   if (loading) return (
-    <div className="loading-screen">
+    <div className="loading-screen" style={{
+      height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      background: 'var(--bg-primary, #0b0f19)', color: '#94a3b8'
+    }}>
       <div className="spinner" />
     </div>
   );
   return user ? children : <Navigate to="/login" replace />;
-}
-
-function PublicRoute({ children }) {
-  const { user, loading } = useAuth();
-  if (loading) return null;
-  return user ? <Navigate to="/dashboard" replace /> : children;
 }
 
 export default function App() {

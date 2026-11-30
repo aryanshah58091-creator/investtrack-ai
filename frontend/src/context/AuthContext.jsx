@@ -11,13 +11,17 @@ export function AuthProvider({ children }) {
     const token = localStorage.getItem('access_token');
     if (token) {
       authAPI.getProfile()
-        .then(res => setUser(res.data))
+        .then(res => {
+          if (res.data) setUser(res.data);
+        })
         .catch(() => {
           localStorage.removeItem('access_token');
           localStorage.removeItem('refresh_token');
+          setUser(null);
         })
         .finally(() => setLoading(false));
     } else {
+      setUser(null);
       setLoading(false);
     }
   }, []);
@@ -30,18 +34,24 @@ export function AuthProvider({ children }) {
       username: cleanId,
       password: cleanPass
     });
-    localStorage.setItem('access_token', res.data.access);
-    localStorage.setItem('refresh_token', res.data.refresh);
-    if (res.data.user) {
-      setUser(res.data.user);
-    }
+    const access = res.data?.access;
+    const refresh = res.data?.refresh;
+    if (!access) throw new Error('No authentication token received.');
+
+    localStorage.setItem('access_token', access);
+    if (refresh) localStorage.setItem('refresh_token', refresh);
+
+    let profileData = res.data?.user;
     try {
       const profile = await authAPI.getProfile();
-      setUser(profile.data);
-      return profile.data;
+      profileData = profile.data;
     } catch {
-      return res.data.user;
+      if (!profileData) {
+        profileData = { email: cleanId, username: cleanId };
+      }
     }
+    setUser(profileData);
+    return profileData;
   };
 
   const logout = () => {

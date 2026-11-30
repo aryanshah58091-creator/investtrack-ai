@@ -35,7 +35,7 @@ export default function LoginPage() {
       toast.success('Welcome back to InvestTrack AI!');
       navigate('/dashboard');
     } catch (err) {
-      const msg = err.response?.data?.detail || err.response?.data?.error || 'Invalid credentials. Please try again.';
+      const msg = err.response?.data?.detail || err.response?.data?.error || (err.message?.includes('timeout') ? 'Cloud server is waking up. Please retry in a few seconds.' : 'Invalid credentials. Please verify your email and password.');
       toast.error(msg);
     } finally {
       setLoading(false);
@@ -50,7 +50,8 @@ export default function LoginPage() {
       toast.success('Signed in as Demo Investor! 🚀');
       navigate('/dashboard');
     } catch (err) {
-      toast.error('Demo login failed. Please retry.');
+      const msg = err.response?.data?.detail || err.response?.data?.error || (err.message?.includes('timeout') ? 'Cloud server is waking up. Please retry in a few seconds.' : 'Demo login failed. Please retry.');
+      toast.error(msg);
     } finally {
       setDemoLoading(false);
     }

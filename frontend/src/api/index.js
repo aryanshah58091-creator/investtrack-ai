@@ -5,6 +5,7 @@ const API_BASE = import.meta.env.VITE_API_URL || (typeof window !== 'undefined' 
 const api = axios.create({
   baseURL: API_BASE,
   headers: { 'Content-Type': 'application/json' },
+  timeout: 45000, // 45s timeout to handle serverless/cloud cold starts gracefully
 });
 
 // Attach JWT token to every request
@@ -14,24 +15,70 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Handle 401 — try token refresh
+// Handle 401 — try token refresh safely without infinite loops
+let isRefreshing = false;
+let failedQueue = [];
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
     const original = error.config;
-    if (error.response?.status === 401 && !original._retry) {
+    const url = original?.url || '';
+
+    // Do not attempt token refresh for authentication endpoints
+    const isAuthRequest = url.includes('/auth/token/') || url.includes('/auth/token/refresh/') || url.includes('/auth/register/');
+
+    if (error.response?.status === 401 && !original?._retry && !isAuthRequest) {
       original._retry = true;
       const refresh = localStorage.getItem('refresh_token');
+
       if (refresh) {
+        if (isRefreshing) {
+          return new Promise((resolve, reject) => {
+            failedQueue.push({ resolve, reject });
+          })
+            .then((token) => {
+              original.headers.Authorization = `Bearer ${token}`;
+              return api(original);
+            })
+            .catch((err) => Promise.reject(err));
+        }
+
+        isRefreshing = true;
+
         try {
-          const res = await axios.post(`${API_BASE}/auth/token/refresh/`, { refresh });
+          const res = await axios.post(`${API_BASE}/auth/token/refresh/`, { refresh }, { timeout: 30000 });
           const newAccess = res.data.access;
           localStorage.setItem('access_token', newAccess);
           original.headers.Authorization = `Bearer ${newAccess}`;
+          processQueue(null, newAccess);
           return api(original);
-        } catch {
+        } catch (refreshErr) {
+          processQueue(refreshErr, null);
           localStorage.removeItem('access_token');
           localStorage.removeItem('refresh_token');
+          // Only redirect if not already on auth pages to avoid refresh loop
+          if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/register')) {
+            window.location.href = '/login';
+          }
+          return Promise.reject(refreshErr);
+        } finally {
+          isRefreshing = false;
+        }
+      } else {
+        localStorage.removeItem('access_token');
+        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/register')) {
           window.location.href = '/login';
         }
       }
