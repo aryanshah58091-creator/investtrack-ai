@@ -172,4 +172,12 @@ export const reportsAPI = {
   getEarningsCalendar: () => api.get('/reports/earnings-calendar/'),
 };
 
+// --- Indian Markets & Day Trader System (NSE / BSE) ---
+export const indianAPI = {
+  getPulse: () => api.get('/stocks/indian-pulse/'),
+  getScanners: () => api.get('/stocks/indian-scanners/'),
+  calculatePosition: (data) => api.post('/stocks/position-calculator/', data),
+  simulateTrade: (data) => api.post('/stocks/simulate-trade/', data),
+};
+
 export default api;

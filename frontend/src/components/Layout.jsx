@@ -20,8 +20,9 @@ const NAV_GROUPS = [
     ]
   },
   {
-    title: 'Analytics',
+    title: 'Markets & Trading',
     items: [
+      { label: 'Indian Markets', icon: TrendingUp, to: '/indian-markets', badge: 'NSE' },
       { label: 'Portfolio Analytics', icon: PieChart, to: '/analytics' },
     ]
   },

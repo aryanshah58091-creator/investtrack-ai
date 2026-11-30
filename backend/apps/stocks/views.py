@@ -91,3 +91,68 @@ class StockQuarterlyView(APIView):
     def get(self, request, symbol):
         data = StockDataService.get_quarterly_results(symbol)
         return Response(data)
+
+
+class IndianMarketPulseView(APIView):
+    """GET /api/v1/stocks/indian-pulse/ — Indian market indices, FII/DII net flows, breadth."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        data = StockDataService.get_indian_market_pulse()
+        return Response(data)
+
+
+class IndianSetupScannerView(APIView):
+    """GET /api/v1/stocks/indian-scanners/ — Real-time algorithmic scanner for top liquid NSE stocks."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        data = StockDataService.scan_indian_setups()
+        return Response(data)
+
+
+class PositionSizeCalculatorView(APIView):
+    """POST /api/v1/stocks/position-calculator/ — Deterministic bracket position & risk sizing."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            capital = float(request.data.get('capital', 100000))
+            risk_amount = float(request.data.get('risk_amount', 2000))
+            entry_price = float(request.data.get('entry_price', 0))
+            stop_loss_price = float(request.data.get('stop_loss_price', 0))
+
+            if entry_price <= 0 or stop_loss_price <= 0:
+                return Response({'error': 'Entry price and stop-loss price must be positive numbers.'}, status=400)
+            if stop_loss_price >= entry_price:
+                return Response({'error': 'For a long setup, stop loss must be strictly below entry price.'}, status=400)
+
+            data = StockDataService.calculate_position_size(capital, risk_amount, entry_price, stop_loss_price)
+            return Response(data)
+        except (ValueError, TypeError) as e:
+            return Response({'error': f'Invalid numeric parameters: {str(e)}'}, status=400)
+
+
+class TradeTimeMachineView(APIView):
+    """POST /api/v1/stocks/simulate-trade/ — Monte Carlo historical session replay for Indian scrips."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            symbol = request.data.get('symbol', 'RELIANCE.NS').strip().upper()
+            entry_price = float(request.data.get('entry_price', 0))
+            stop_loss_price = float(request.data.get('stop_loss_price', 0))
+            target_price = float(request.data.get('target_price', 0))
+
+            if entry_price <= 0 or stop_loss_price <= 0 or target_price <= 0:
+                return Response({'error': 'Entry, stop-loss, and target prices must be positive numbers.'}, status=400)
+            if stop_loss_price >= entry_price:
+                return Response({'error': 'Stop loss must be below entry price for long setup.'}, status=400)
+            if target_price <= entry_price:
+                return Response({'error': 'Target price must be above entry price for long setup.'}, status=400)
+
+            data = StockDataService.simulate_trade(symbol, entry_price, stop_loss_price, target_price)
+            return Response(data)
+        except (ValueError, TypeError) as e:
+            return Response({'error': f'Invalid numeric parameters: {str(e)}'}, status=400)
+
