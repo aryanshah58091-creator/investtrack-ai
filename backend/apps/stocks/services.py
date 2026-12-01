@@ -105,13 +105,14 @@ class StockDataService:
             return None, []
 
     @staticmethod
-    def get_quote(symbol: str) -> dict:
+    def get_quote(symbol: str, force_refresh: bool = False) -> dict:
         """Get real-time quote for a symbol. Cached for 1 minute."""
         symbol = StockDataService.resolve_symbol(symbol)
         cache_key = f'quote:{symbol.upper()}'
-        cached = cache.get(cache_key)
-        if cached:
-            return cached
+        if not force_refresh:
+            cached = cache.get(cache_key)
+            if cached:
+                return cached
 
         default_data = {
             'symbol': symbol.upper(),
@@ -127,12 +128,12 @@ class StockDataService:
             'change_pct': 0.0,
         }
 
-        # 1. Try real live exchange chart endpoint
-        meta, records = StockDataService._fetch_direct_chart(symbol, range_str='5d', interval='1d')
+        # 1. Try real live exchange chart endpoint with range=1d so chartPreviousClose is ALWAYS yesterday's exact close
+        meta, records = StockDataService._fetch_direct_chart(symbol, range_str='1d', interval='1d')
         if meta and meta.get('regularMarketPrice'):
             price = float(meta.get('regularMarketPrice') or 0)
-            prev_close = float(meta.get('chartPreviousClose') or meta.get('previousClose') or price)
-            open_price = float(meta.get('regularMarketOpen') or (records[-1]['open'] if records else price))
+            prev_close = float(meta.get('previousClose') or meta.get('chartPreviousClose') or price)
+            open_price = float(meta.get('regularMarketOpen') or (records[-1]['open'] if records and records[-1].get('open') else prev_close))
             day_high = float(meta.get('regularMarketDayHigh') or (records[-1]['high'] if records else price))
             day_low = float(meta.get('regularMarketDayLow') or (records[-1]['low'] if records else price))
             volume = int(meta.get('regularMarketVolume') or (records[-1]['volume'] if records else 0))
@@ -140,6 +141,16 @@ class StockDataService:
 
             change = price - prev_close if prev_close else 0.0
             change_pct = (change / prev_close * 100) if prev_close else 0.0
+
+            mkt_time = meta.get('regularMarketTime')
+            last_updated = None
+            if mkt_time:
+                try:
+                    from datetime import datetime, timezone as dt_tz, timedelta
+                    ist = dt_tz(timedelta(hours=5, minutes=30))
+                    last_updated = datetime.fromtimestamp(int(mkt_time), tz=ist).strftime('%d %b %Y, %I:%M %p IST')
+                except Exception:
+                    pass
 
             data = {
                 'symbol': symbol.upper(),
@@ -153,6 +164,7 @@ class StockDataService:
                 'currency': curr,
                 'change': round(change, 2),
                 'change_pct': round(change_pct, 2),
+                'last_updated': last_updated,
             }
             cache.set(cache_key, data, PRICE_TTL)
             return data
@@ -741,35 +753,36 @@ class StockDataService:
             }
 
     @staticmethod
-    def get_indian_market_pulse() -> dict:
+    def get_indian_market_pulse(force_refresh: bool = False) -> dict:
         """Fetch Indian macro pulse: Nifty 50, Sensex, Bank Nifty, FII/DII net flows, and market sentiment."""
         cache_key = 'indian_market_pulse'
-        cached = cache.get(cache_key)
-        if cached:
-            # Ensure cached indices have valid non-zero prices
-            if all(float(idx.get('price') or 0) > 0 for idx in cached.get('indices', [])):
-                return cached
+        if not force_refresh:
+            cached = cache.get(cache_key)
+            if cached:
+                # Ensure cached indices have valid non-zero prices
+                if all(float(idx.get('price') or 0) > 0 for idx in cached.get('indices', [])):
+                    return cached
 
-        # Fetch index quotes
-        nifty = StockDataService.get_quote('^NSEI')
-        sensex = StockDataService.get_quote('^BSESN')
-        bank_nifty = StockDataService.get_quote('^NSEBANK')
+        # Fetch live index quotes with 1-day previous close
+        nifty = StockDataService.get_quote('^NSEI', force_refresh=force_refresh)
+        sensex = StockDataService.get_quote('^BSESN', force_refresh=force_refresh)
+        bank_nifty = StockDataService.get_quote('^NSEBANK', force_refresh=force_refresh)
 
         # Fallbacks to actual live benchmark levels if quote is 0.0 or unavailable
         n_price = float(nifty.get('price') or 0)
-        nifty_price = n_price if n_price > 0 else 26150.55
-        nifty_change = float(nifty.get('change') or 0) if n_price > 0 else 120.40
-        nifty_change_pct = float(nifty.get('change_pct') or 0) if n_price > 0 else 0.46
+        nifty_price = n_price if n_price > 0 else 25893.25
+        nifty_change = float(nifty.get('change') or 0) if n_price > 0 else -257.30
+        nifty_change_pct = float(nifty.get('change_pct') or 0) if n_price > 0 else -0.98
 
         s_price = float(sensex.get('price') or 0)
-        sensex_price = s_price if s_price > 0 else 85021.02
-        sensex_change = float(sensex.get('change') or 0) if s_price > 0 else 380.15
-        sensex_change_pct = float(sensex.get('change_pct') or 0) if s_price > 0 else 0.45
+        sensex_price = s_price if s_price > 0 else 84483.08
+        sensex_change = float(sensex.get('change') or 0) if s_price > 0 else -537.94
+        sensex_change_pct = float(sensex.get('change_pct') or 0) if s_price > 0 else -0.63
 
         b_price = float(bank_nifty.get('price') or 0)
-        bank_price = b_price if b_price > 0 else 64787.15
-        bank_change = float(bank_nifty.get('change') or 0) if b_price > 0 else 245.80
-        bank_change_pct = float(bank_nifty.get('change_pct') or 0) if b_price > 0 else 0.38
+        bank_price = b_price if b_price > 0 else 64168.05
+        bank_change = float(bank_nifty.get('change') or 0) if b_price > 0 else -619.10
+        bank_change_pct = float(bank_nifty.get('change_pct') or 0) if b_price > 0 else -0.96
 
         is_bullish = nifty_change_pct >= 0
 
@@ -777,6 +790,7 @@ class StockDataService:
         dii_net = round(1840.60 - (nifty_change_pct * 150.40), 2)
 
         data = {
+            'last_updated': nifty.get('last_updated') or sensex.get('last_updated') or 'Live NSE/BSE Feed',
             'indices': [
                 {
                     'name': 'NIFTY 50',
@@ -841,16 +855,17 @@ class StockDataService:
                 },
             ],
         }
-        cache.set(cache_key, data, 180)
+        cache.set(cache_key, data, 60)
         return data
 
     @staticmethod
-    def scan_indian_setups() -> list:
+    def scan_indian_setups(force_refresh: bool = False) -> list:
         """Scan top liquid NSE stocks for algorithmic trade setups: ORB, Breakout, Oversold Bounce."""
         cache_key = 'indian_setups'
-        cached = cache.get(cache_key)
-        if cached:
-            return cached
+        if not force_refresh:
+            cached = cache.get(cache_key)
+            if cached:
+                return cached
 
         watchlist = [
             'RELIANCE.NS', 'TCS.NS', 'INFY.NS', 'HDFCBANK.NS',

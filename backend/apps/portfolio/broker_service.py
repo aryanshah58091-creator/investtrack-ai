@@ -285,6 +285,19 @@ class BrokerService:
         }
 
     @staticmethod
+    def auto_refresh_if_stale(user, ttl_seconds: int = 120):
+        """Automatically refresh portfolio holdings from live exchange quotes if stale."""
+        from django.core.cache import cache
+        cache_key = f"portfolio_auto_refresh:{user.id}"
+        if cache.get(cache_key):
+            return
+        cache.set(cache_key, True, ttl_seconds)
+        try:
+            BrokerService.refresh_portfolio_prices(user)
+        except Exception as e:
+            logger.warning(f"Auto price refresh skipped for {user.id}: {e}")
+
+    @staticmethod
     def refresh_portfolio_prices(user) -> dict:
         """Fetch latest live market price for every holding in user's portfolio."""
         portfolio, _ = Portfolio.objects.get_or_create(user=user)

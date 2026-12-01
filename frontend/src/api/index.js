@@ -176,8 +176,8 @@ export const reportsAPI = {
 
 // --- Indian Markets & Day Trader System (NSE / BSE) ---
 export const indianAPI = {
-  getPulse: () => api.get('/stocks/indian-pulse/'),
-  getScanners: () => api.get('/stocks/indian-scanners/'),
+  getPulse: (refresh = false) => api.get('/stocks/indian-pulse/', { params: refresh ? { refresh: 'true' } : {} }),
+  getScanners: (refresh = false) => api.get('/stocks/indian-scanners/', { params: refresh ? { refresh: 'true' } : {} }),
   calculatePosition: (data) => api.post('/stocks/position-calculator/', data),
   simulateTrade: (data) => api.post('/stocks/simulate-trade/', data),
 };

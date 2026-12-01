@@ -98,7 +98,8 @@ class IndianMarketPulseView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        data = StockDataService.get_indian_market_pulse()
+        force = request.query_params.get('refresh', '').lower() == 'true'
+        data = StockDataService.get_indian_market_pulse(force_refresh=force)
         return Response(data)
 
 
@@ -107,7 +108,8 @@ class IndianSetupScannerView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        data = StockDataService.scan_indian_setups()
+        force = request.query_params.get('refresh', '').lower() == 'true'
+        data = StockDataService.scan_indian_setups(force_refresh=force)
         return Response(data)
 
 

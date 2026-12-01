@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { indianAPI } from '../api';
 import toast from 'react-hot-toast';
 import {
@@ -26,7 +26,9 @@ import {
 } from 'lucide-react';
 
 export default function IndianMarketPage() {
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('scanners'); // 'scanners' | 'calculator' | 'timemachine' | 'institutional'
+  const [isManualSyncing, setIsManualSyncing] = useState(false);
 
   // --- Pulse Query ---
   const {
@@ -207,14 +209,30 @@ export default function IndianMarketPage() {
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+            {pulse?.last_updated && (
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <Clock size={13} /> Updated: {pulse.last_updated}
+              </span>
+            )}
             <button
-              onClick={() => {
-                refetchPulse();
-                refetchSetups();
-                toast.success('Refreshing live Indian exchange feeds...');
+              onClick={async () => {
+                setIsManualSyncing(true);
+                try {
+                  const [pulseRes, setupsRes] = await Promise.all([
+                    indianAPI.getPulse(true),
+                    indianAPI.getScanners(true),
+                  ]);
+                  queryClient.setQueryData(['indian-pulse'], pulseRes.data);
+                  queryClient.setQueryData(['indian-scanners'], setupsRes.data);
+                  toast.success('Synced live NSE/BSE exchange quotes!');
+                } catch {
+                  toast.error('Failed to sync live market quotes.');
+                } finally {
+                  setIsManualSyncing(false);
+                }
               }}
-              disabled={isPulseFetching || isSetupsFetching}
+              disabled={isManualSyncing || isPulseFetching || isSetupsFetching}
               className="btn btn-secondary"
               style={{
                 display: 'flex',
@@ -225,8 +243,8 @@ export default function IndianMarketPage() {
                 cursor: 'pointer',
               }}
             >
-              <RotateCcw size={15} className={isPulseFetching || isSetupsFetching ? 'spinner' : ''} />
-              {isPulseFetching || isSetupsFetching ? 'Updating...' : 'Sync Market Data'}
+              <RotateCcw size={15} className={isManualSyncing || isPulseFetching || isSetupsFetching ? 'spinner' : ''} />
+              {isManualSyncing || isPulseFetching || isSetupsFetching ? 'Updating...' : 'Sync Market Data'}
             </button>
           </div>
         </div>

@@ -29,6 +29,7 @@ class PortfolioSummaryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        BrokerService.auto_refresh_if_stale(request.user)
         portfolio, _ = Portfolio.objects.get_or_create(user=request.user)
         serializer = PortfolioSummarySerializer(portfolio)
         return Response(serializer.data)
@@ -40,6 +41,7 @@ class HoldingListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
+        BrokerService.auto_refresh_if_stale(self.request.user)
         portfolio, _ = Portfolio.objects.get_or_create(user=self.request.user)
         return portfolio.holdings.filter(quantity__gt=0).order_by('-last_updated')
 
